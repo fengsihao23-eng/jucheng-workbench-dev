@@ -216,8 +216,11 @@ def _refresh(db: Session, checked_at: datetime, force: bool, actor_id: int | Non
     binding = wecom_authorization.global_binding(db)
     if not binding["reader_id"] or not binding["binding_id"]:
         raise bad_request("请先在经营业绩页绑定企业微信读取账号")
+    # 与催收任务卡同款读取（arrears_only）：解析只读单元格缓存值、不解释合并单元格，因此
+    # 跳过 sheet.merge.get（企微对无合并区的子表不返回 merges 字段，会误报"信息不完整"），
+    # 并获得 42901 限流自动重试。
     cfg = {"reader_id": binding["reader_id"], "binding_id": binding["binding_id"],
-           "format": "workbook", "docid": config["docid"]}
+           "format": "workbook", "docid": config["docid"], "arrears_only": True}
     revision, sheets = fetch_workbook(cfg, None if force else row.revision)
     year = today().year
     changed = sheets is not None
